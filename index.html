@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>英単語テストRPG</title>
+<style>
+body { font-family: sans-serif; text-align: center; margin: 30px; }
+button { padding: 10px; margin: 5px; font-size: 16px; }
+input { padding: 5px; margin: 5px; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<!-- ホーム -->
+<div id="home">
+  <h1>英単語テストRPG</h1>
+  <h3 id="level"></h3>
+  <button onclick="startMode('practice')">練習モード</button>
+  <button onclick="startMode('test')">テストモード</button>
+  <button onclick="startMode('review')">復習モード</button>
+
+  <hr>
+
+  <h3>単語追加</h3>
+  英語：<input id="newEn">
+  日本語：<input id="newJa">
+  <button onclick="addWord()">追加</button>
+</div>
+
+<!-- ゲーム画面 -->
+<div id="game" class="hidden">
+  <h2 id="question"></h2>
+  <div id="choices"></div>
+  <p id="result"></p>
+  <p id="score"></p>
+  <button onclick="goHome()">ホームに戻る</button>
+</div>
+
+<script>
+let words = JSON.parse(localStorage.getItem("words")) || [];
+let wrongWords = JSON.parse(localStorage.getItem("wrongWords")) || [];
+
+let xp = Number(localStorage.getItem("xp")) || 0;
+let level = Number(localStorage.getItem("level")) || 1;
+
+let correct = 0;
+let total = 0;
+let current;
+let mode = "practice";
+
+// レベル表示
+function updateLevel() {
+  document.getElementById("level").textContent =
+    "Lv." + level + " / XP:" + xp;
+}
+
+// モード開始
+function startMode(selectedMode) {
+  if (words.length === 0) {
+    alert("先に単語を追加してね");
+    return;
+  }
+
+  mode = selectedMode;
+  correct = 0;
+  total = 0;
+
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+
+  newQuestion();
+}
+
+// ホームに戻る
+function goHome() {
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("home").classList.remove("hidden");
+  updateLevel();
+}
+
+// 問題生成
+function newQuestion() {
+
+  let source = words;
+
+  if (mode === "review") {
+    if (wrongWords.length === 0) {
+      alert("復習する単語がない！");
+      goHome();
+      return;
+    }
+    source = wrongWords;
+  }
+
+  current = source[Math.floor(Math.random() * source.length)];
+  document.getElementById("question").textContent = current.en;
+
+  let choices = [current.ja];
+  let maxChoices = Math.min(4, words.length);
+
+  while (choices.length < maxChoices) {
+    let rand = words[Math.floor(Math.random() * words.length)].ja;
+    if (!choices.includes(rand)) choices.push(rand);
+  }
+
+  choices.sort(() => Math.random() - 0.5);
+
+  const div = document.getElementById("choices");
+  div.innerHTML = "";
+
+  choices.forEach(choice => {
+    const btn = document.createElement("button");
+    btn.textContent = choice;
+    btn.onclick = () => checkAnswer(choice);
+    div.appendChild(btn);
+  });
+}
+
+// 回答
+function checkAnswer(choice) {
+  total++;
+
+  if (choice === current.ja) {
+    correct++;
+    gainXP(10);
+
+    if (mode !== "test") {
+      document.getElementById("result").textContent = "正解！";
+    }
+
+  } else {
+    gainXP(3);
+
+    // 間違えた単語を保存（重複防止）
+    if (!wrongWords.some(w => w.en === current.en)) {
+      wrongWords.push(current);
+      localStorage.setItem("wrongWords", JSON.stringify(wrongWords));
+    }
+
+    if (mode !== "test") {
+      document.getElementById("result").textContent =
+        "不正解… 正解は「" + current.ja + "」";
+    }
+  }
+
+  document.getElementById("score").textContent =
+    "スコア: " + correct + " / " + total;
+
+  newQuestion();
+}
+
+// XP
+function gainXP(amount) {
+  xp += amount;
+  let needed = level * 50;
+
+  if (xp >= needed) {
+    xp -= needed;
+    level++;
+    alert("レベルアップ！ Lv." + level);
+  }
+
+  localStorage.setItem("xp", xp);
+  localStorage.setItem("level", level);
+}
+
+// 単語追加
+function addWord() {
+  const en = document.getElementById("newEn").value.trim();
+  const ja = document.getElementById("newJa").value.trim();
+
+  if (en && ja) {
+    words.push({ en, ja });
+    localStorage.setItem("words", JSON.stringify(words));
+    alert("保存した！");
+  }
+}
+
+updateLevel();
+</script>
+
+</body>
+</html>
